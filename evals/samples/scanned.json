@@ -1,0 +1,57 @@
+{
+  "supplier": "Beispiel Elektrotechnik e.K.",
+  "document_number": "2026/0893",
+  "document_date": "2026-04-02",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "position": "02.01.0010",
+      "description": "Mantelleitung NYM-J 3x1,5 mm2 verlegen",
+      "quantity": "1240",
+      "unit": "m",
+      "unit_price": "2.85",
+      "total_price": "3534.00"
+    },
+    {
+      "position": "02.01.0020",
+      "description": "Mantelleitung NYM-J 5x2,5 mm2 verlegen",
+      "quantity": "410.5",
+      "unit": "m",
+      "unit_price": "5.60",
+      "total_price": "2298.80"
+    },
+    {
+      "position": "02.02.0010",
+      "description": "Steckdose, unter Putz, reinweiß",
+      "quantity": "96",
+      "unit": "Stk",
+      "unit_price": "18.45",
+      "total_price": "1771.20"
+    },
+    {
+      "position": "02.02.0020",
+      "description": "Wechselschalter, unter Putz, reinweiß",
+      "quantity": "38",
+      "unit": "Stk",
+      "unit_price": "19.90",
+      "total_price": "756.20"
+    },
+    {
+      "position": "02.03.0010",
+      "description": "Unterverteilung, 4-reihig, bestückt",
+      "quantity": "3",
+      "unit": "Stk",
+      "unit_price": "1164.75",
+      "total_price": "3494.25"
+    },
+    {
+      "position": "02.04.0010",
+      "description": "Prüfung der Anlage mit Protokoll",
+      "quantity": "16",
+      "unit": "h",
+      "unit_price": "71",
+      "total_price": "1136.00"
+    }
+  ],
+  "net_total": "12990.45"
+}

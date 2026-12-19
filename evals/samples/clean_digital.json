@@ -1,0 +1,65 @@
+{
+  "supplier": "Muster Trockenbau GmbH",
+  "document_number": "AN-2026-0417",
+  "document_date": "2026-03-12",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "position": "01.01.0010",
+      "description": "Baustelleneinrichtung, vorhalten und räumen",
+      "quantity": "1",
+      "unit": "Stk",
+      "unit_price": "1850",
+      "total_price": "1850.00"
+    },
+    {
+      "position": "01.02.0010",
+      "description": "Metallständerwand CW 75, beidseitig beplankt",
+      "quantity": "286.5",
+      "unit": "m2",
+      "unit_price": "58.40",
+      "total_price": "16731.60"
+    },
+    {
+      "position": "01.02.0020",
+      "description": "Mineralwolle-Dämmung 60 mm einbauen",
+      "quantity": "286.5",
+      "unit": "m2",
+      "unit_price": "11.75",
+      "total_price": "3366.38"
+    },
+    {
+      "position": "01.02.0030",
+      "description": "Türöffnung herstellen, 88,5 x 213,5 cm",
+      "quantity": "14",
+      "unit": "Stk",
+      "unit_price": "74.90",
+      "total_price": "1048.60"
+    },
+    {
+      "position": "01.03.0010",
+      "description": "Abgehängte Gipskartondecke, einlagig",
+      "quantity": "172.25",
+      "unit": "m2",
+      "unit_price": "49.80",
+      "total_price": "8578.05"
+    },
+    {
+      "position": "01.03.0020",
+      "description": "Anschlussfuge mit Trennstreifen",
+      "quantity": "318",
+      "unit": "m",
+      "unit_price": "4.35",
+      "total_price": "1383.30"
+    },
+    {
+      "position": "01.04.0010",
+      "description": "Stundenlohnarbeiten Facharbeiter",
+      "quantity": "24",
+      "unit": "h",
+      "unit_price": "62.50",
+      "total_price": "1500.00"
+    }
+  ],
+  "net_total": "34457.93"
+}

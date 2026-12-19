@@ -1,0 +1,225 @@
+{
+  "supplier": "Fiktiva Hoch- und Tiefbau GmbH & Co. KG",
+  "document_number": "FHT-26-1108-B",
+  "document_date": "2026-05-19",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "position": "01.01.0010",
+      "description": "Baustelle einrichten und räumen",
+      "quantity": "1",
+      "unit": "Stk",
+      "unit_price": "4200",
+      "total_price": "4200.00"
+    },
+    {
+      "position": "01.01.0020",
+      "description": "Bauzaun aufstellen und vorhalten",
+      "quantity": "145",
+      "unit": "m",
+      "unit_price": "9.80",
+      "total_price": "1421.00"
+    },
+    {
+      "position": "01.01.0030",
+      "description": "Baustrom- und Bauwasseranschluss herstellen",
+      "quantity": "2",
+      "unit": "Stk",
+      "unit_price": "685",
+      "total_price": "1370.00"
+    },
+    {
+      "position": "01.01.0040",
+      "description": "Schutzabdeckung vorhandener Bodenflächen",
+      "quantity": "320",
+      "unit": "m2",
+      "unit_price": "3.15",
+      "total_price": "1008.00"
+    },
+    {
+      "position": "02.01.0010",
+      "description": "Oberboden abtragen und seitlich lagern",
+      "quantity": "415.5",
+      "unit": "m2",
+      "unit_price": "4.90",
+      "total_price": "2035.95"
+    },
+    {
+      "position": "02.01.0020",
+      "description": "Planum herstellen und verdichten",
+      "quantity": "415.5",
+      "unit": "m2",
+      "unit_price": "3.65",
+      "total_price": "1516.58"
+    },
+    {
+      "position": "02.02.0010",
+      "description": "Fundamentgraben ausheben, Tiefe bis 1,25 m",
+      "quantity": "86.4",
+      "unit": "m",
+      "unit_price": "38.70",
+      "total_price": "3433.68"
+    },
+    {
+      "position": "02.02.0020",
+      "description": "Grundleitung DN 100 verlegen",
+      "quantity": "64",
+      "unit": "m",
+      "unit_price": "27.35",
+      "total_price": "1750.40"
+    },
+    {
+      "position": "02.02.0030",
+      "description": "Kontrollschacht DN 400 setzen",
+      "quantity": "3",
+      "unit": "Stk",
+      "unit_price": "412.50",
+      "total_price": "1237.50"
+    },
+    {
+      "position": "03.01.0010",
+      "description": "Sauberkeitsschicht C12/15, Dicke 5 cm",
+      "quantity": "118.75",
+      "unit": "m2",
+      "unit_price": "12.60",
+      "total_price": "1496.25"
+    },
+    {
+      "position": "03.01.0020",
+      "description": "Streifenfundament schalen",
+      "quantity": "172.8",
+      "unit": "m2",
+      "unit_price": "44.20",
+      "total_price": "7637.76"
+    },
+    {
+      "position": "03.01.0030",
+      "description": "Bodenplatte Stahlbeton C25/30, Dicke 20 cm",
+      "quantity": "236",
+      "unit": "m2",
+      "unit_price": "78.90",
+      "total_price": "18620.40"
+    },
+    {
+      "position": "03.02.0010",
+      "description": "Mauerwerk Kalksandstein, Dicke 17,5 cm",
+      "quantity": "304.2",
+      "unit": "m2",
+      "unit_price": "83.45",
+      "total_price": "25385.49"
+    },
+    {
+      "position": "03.02.0020",
+      "description": "Mauerwerk Kalksandstein, Dicke 11,5 cm",
+      "quantity": "96.8",
+      "unit": "m2",
+      "unit_price": "66.10",
+      "total_price": "6398.48"
+    },
+    {
+      "position": "03.02.0030",
+      "description": "Fertigteilsturz einbauen, Länge bis 1,50 m",
+      "quantity": "18",
+      "unit": "Stk",
+      "unit_price": "47.25",
+      "total_price": "850.50"
+    },
+    {
+      "position": "03.03.0010",
+      "description": "Filigrandecke liefern und verlegen, 20 cm",
+      "quantity": "228.5",
+      "unit": "m2",
+      "unit_price": "94.30",
+      "total_price": "21547.55"
+    },
+    {
+      "position": "03.03.0020",
+      "description": "Ringanker schalen, bewehren und betonieren",
+      "quantity": "88",
+      "unit": "m",
+      "unit_price": "52.75",
+      "total_price": "4642.00"
+    },
+    {
+      "position": "03.03.0030",
+      "description": "Ortbetontreppe, 16 Steigungen, herstellen",
+      "quantity": "2",
+      "unit": "Stk",
+      "unit_price": "2875",
+      "total_price": "5750.00"
+    },
+    {
+      "position": "03.03.0040",
+      "description": "Deckenaussparung herstellen, bis 40 x 40 cm",
+      "quantity": "11",
+      "unit": "Stk",
+      "unit_price": "58.60",
+      "total_price": "644.60"
+    },
+    {
+      "position": "04.01.0010",
+      "description": "Perimeterdämmung 120 mm anbringen",
+      "quantity": "74.6",
+      "unit": "m2",
+      "unit_price": "41.85",
+      "total_price": "3122.01"
+    },
+    {
+      "position": "04.01.0020",
+      "description": "Bitumendickbeschichtung, zweilagig",
+      "quantity": "74.6",
+      "unit": "m2",
+      "unit_price": "33.20",
+      "total_price": "2476.72"
+    },
+    {
+      "position": "04.01.0030",
+      "description": "Noppenbahn als Schutzschicht anbringen",
+      "quantity": "74.6",
+      "unit": "m2",
+      "unit_price": "9.45",
+      "total_price": "704.97"
+    },
+    {
+      "position": "04.02.0010",
+      "description": "Fugenband in Arbeitsfuge einlegen",
+      "quantity": "92.5",
+      "unit": "m",
+      "unit_price": "17.80",
+      "total_price": "1646.50"
+    },
+    {
+      "position": "04.02.0020",
+      "description": "Rohrdurchführung DN 100 abdichten",
+      "quantity": "7",
+      "unit": "Stk",
+      "unit_price": "134.90",
+      "total_price": "944.30"
+    },
+    {
+      "position": "05.01.0010",
+      "description": "Facharbeiter im Stundenlohn",
+      "quantity": "40",
+      "unit": "h",
+      "unit_price": "64.50",
+      "total_price": "2580.00"
+    },
+    {
+      "position": "05.01.0020",
+      "description": "Bauhelfer im Stundenlohn",
+      "quantity": "40",
+      "unit": "h",
+      "unit_price": "51",
+      "total_price": "2040.00"
+    },
+    {
+      "position": "05.01.0030",
+      "description": "Minibagger mit Fahrer, 1,8 t",
+      "quantity": "12",
+      "unit": "h",
+      "unit_price": "89.50",
+      "total_price": "1074.00"
+    }
+  ],
+  "net_total": "125534.64"
+}
