@@ -9,12 +9,37 @@ from pathlib import Path
 from pydantic import BaseModel
 from pydantic_ai.models import Model
 
-from doc_to_action.agent import ActionReport, run_actions
+from doc_to_action.agent import ActionReport, issue_lines, run_actions
 from doc_to_action.config import Settings, get_settings
 from doc_to_action.extract.llm import extract_quote
 from doc_to_action.schemas import ExtractionResult
 from doc_to_action.tracing import flush, setup_tracing, traced
 from doc_to_action.validate.rules import decide
+
+
+class CheckedQuote(BaseModel):
+    """The result without the line items: short enough for a small model, and less data leaves."""
+
+    supplier: str
+    document_number: str | None
+    net_total: str
+    line_items: int
+    status: str
+    issues: list[str]
+    actions_taken: list[str] = []
+
+    @classmethod
+    def from_result(cls, result: ExtractionResult, actions_taken: list[str]) -> "CheckedQuote":
+        quote = result.document
+        return cls(
+            supplier=quote.supplier,
+            document_number=quote.document_number,
+            net_total=f"{quote.net_total} {quote.currency}",
+            line_items=len(quote.line_items),
+            status=result.status.value,
+            issues=issue_lines(result),
+            actions_taken=actions_taken,
+        )
 
 
 class ProcessedDocument(BaseModel):

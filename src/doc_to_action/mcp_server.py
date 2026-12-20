@@ -14,14 +14,13 @@ import anyio.to_thread
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import BaseModel
 from pydantic_ai.exceptions import AgentRunError
 
 from doc_to_action import pipeline
-from doc_to_action.agent import issue_lines
 from doc_to_action.config import get_settings
 from doc_to_action.extract import llm
-from doc_to_action.schemas import ExtractionResult, Quote
+from doc_to_action.pipeline import CheckedQuote
+from doc_to_action.schemas import Quote
 from doc_to_action.tools.actions import IntegrationError
 from doc_to_action.tracing import setup_tracing
 
@@ -30,31 +29,6 @@ server = MCPServer(
     instructions="Reads German supplier quotes (PDF), checks them and starts follow-up actions.",
 )
 T = TypeVar("T")
-
-
-class CheckedQuote(BaseModel):
-    """The result without the line items: short enough for a small model, and less data leaves."""
-
-    supplier: str
-    document_number: str | None
-    net_total: str
-    line_items: int
-    status: str
-    issues: list[str]
-    actions_taken: list[str] = []
-
-    @classmethod
-    def from_result(cls, result: ExtractionResult, actions_taken: list[str]) -> "CheckedQuote":
-        quote = result.document
-        return cls(
-            supplier=quote.supplier,
-            document_number=quote.document_number,
-            net_total=f"{quote.net_total} {quote.currency}",
-            line_items=len(quote.line_items),
-            status=result.status.value,
-            issues=issue_lines(result),
-            actions_taken=actions_taken,
-        )
 
 
 READ_ONLY = ToolAnnotations(readOnlyHint=True)

@@ -1,0 +1,312 @@
+{
+  "name": "doc-to-action: check a quote",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Check a supplier quote",
+        "formDescription": "Upload a quote as a PDF. The result arrives in Slack if it needs a person.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "quote",
+              "fieldType": "file",
+              "acceptFileTypes": ".pdf",
+              "multipleFiles": false,
+              "requiredField": true
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "respondWithOptions": {
+            "values": {
+              "formSubmittedText": "Thanks. Reading a quote takes a few minutes."
+            }
+          }
+        }
+      },
+      "id": "b71334d7-0cdf-52c3-b18b-dbc4c00daa6e",
+      "name": "Upload a quote",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "doc-to-action-quote"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/webhook/document",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "quote"
+            },
+            {
+              "name": "mode",
+              "value": "check"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2607ec2f-c404-542c-b271-70301b8ca8cb",
+      "name": "Send to doc-to-action",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "docToActionApiKey",
+          "name": "doc-to-action API key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "bbf67f51-0f34-5b60-9cfa-f4044d833a8f",
+      "name": "Wait 30 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "webhookId": "doc-to-action-wait"
+    },
+    {
+      "parameters": {
+        "url": "=http://127.0.0.1:8000/jobs/{{ $('Send to doc-to-action').item.json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "9e067ef7-cc91-5c32-babe-a61dd0336e6d",
+      "name": "Ask for the result",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "docToActionApiKey",
+          "name": "doc-to-action API key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "queued",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "queued",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "running",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "running",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9b5274d2-b57b-50cf-8e7f-fd3e365b0675",
+      "name": "Still working?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "failed",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "review",
+              "leftValue": "={{ $json.result?.status }}",
+              "rightValue": "needs_review",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5fba4aa1-8d96-5e73-a759-bad21c37d25e",
+      "name": "Needs a person?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "PASTE_YOUR_SLACK_WEBHOOK_URL_HERE",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: $json.status === 'failed' ? `Could not read ${$json.file_name}: ${$json.error}` : `Quote ${$json.result.document_number || $json.file_name} from ${$json.result.supplier} needs a person:\\n` + $json.result.issues.join('\\n') }) }}",
+        "options": {}
+      },
+      "id": "9699069d-e9dc-54fb-b8a6-22abf8a861f2",
+      "name": "Tell Slack",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f3119bf5-5d8f-51c5-9266-3097ef18423c",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Upload a quote": {
+      "main": [
+        [
+          {
+            "node": "Send to doc-to-action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to doc-to-action": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 seconds": {
+      "main": [
+        [
+          {
+            "node": "Ask for the result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask for the result": {
+      "main": [
+        [
+          {
+            "node": "Still working?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Still working?": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Needs a person?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Needs a person?": {
+      "main": [
+        [
+          {
+            "node": "Tell Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -9,7 +9,7 @@ Turn messy business documents (supplier quotes, bills of quantities, invoices) i
 1. **Extract**: a vision LLM copies the tables page by page; code maps the columns and returns a typed `Quote`.
 2. **Validate**: business rules check the numbers (quantity × unit price, line sums vs. net total) and a confidence threshold.
 3. **Act**: accepted documents trigger tools (create ticket, notify); the rest land in a review queue.
-4. **Integrate**: use it from any MCP client, such as the Slack bot below. An authenticated webhook for n8n is planned.
+4. **Integrate**: use it from any MCP client, such as the Slack bot below, or from n8n through an authenticated webhook.
 
 <!-- docs/architecture.png goes here -->
 
@@ -60,6 +60,33 @@ To run her:
 
 Known limit: processing the same PDF twice creates two tickets.
 
+## n8n workflow
+
+The API takes a PDF and works on it in the background, because a local model needs minutes:
+
+| Endpoint | What it does |
+|---|---|
+| `POST /webhook/document` | Form upload with `file` (a PDF) and `mode` (`check`, the default, or `process`, which also lets the agent create the ticket and notify). Answers `202` with a job id. |
+| `GET /jobs/{id}` | `queued`, `running`, `done` with the result, or `failed` with the reason |
+
+Both need the header `X-API-Key` with the `API_KEY` from `.env`. The example value
+`change-me` is refused. Jobs are kept in memory and run one after the other.
+
+[`n8n/doc_to_action_workflow.json`](n8n/doc_to_action_workflow.json) uses it: a form to upload a
+quote, then the API in `check` mode, a status check every 30 seconds, and a Slack message when
+the quote needs a person or could not be read.
+
+1. Start the API: `python -m uvicorn doc_to_action.api:app --port 8000`
+2. Start n8n, for example with `npx n8n` (Node.js 24), and open http://localhost:5678
+3. Import the workflow file. Create a *Header Auth* credential with the name `X-API-Key` and your
+   `API_KEY` as the value, and select it in both HTTP nodes.
+4. Paste your Slack webhook URL into the node *Tell Slack*, publish the workflow and open the
+   form URL from the node *Upload a quote*.
+
+Tested with n8n 2.50 on Windows: a clean quote ends in *Accepted*, a messy one in *Tell Slack*.
+n8n reaches the API at `127.0.0.1`, because `localhost` can resolve to IPv6, where uvicorn does
+not listen. With `docker compose`, use `http://api:8000` instead.
+
 ## Tracing with Langfuse
 
 Optional. Install the extra with `pip install -e ".[observability]"` and put the keys of a
@@ -85,7 +112,7 @@ the extracted text is sent, so use it only with documents that may leave your co
 - [x] Vision-LLM extraction for scanned documents
 - [x] MCP server
 - [x] Slack bot that works through MCP
-- [ ] Webhook and n8n workflow template
+- [x] Webhook and n8n workflow template
 - [x] Langfuse tracing
 - [ ] Eval dashboard
 
