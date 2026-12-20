@@ -20,7 +20,7 @@ class IntegrationError(RuntimeError):
     """Jira or Slack could not be reached or refused the request."""
 
 
-def _request(
+def send_request(
     service: str, method: str, url: str, client: httpx.Client | None, **kwargs
 ) -> httpx.Response:
     """Send a request and turn every failure into an IntegrationError.
@@ -47,7 +47,7 @@ def _paragraph(text: str) -> dict:
     return {"type": "paragraph", "content": [{"type": "text", "text": text}]}
 
 
-def _jira_auth(settings: Settings) -> tuple[str, str]:
+def jira_auth(settings: Settings) -> tuple[str, str]:
     return settings.jira_email, settings.jira_api_token.get_secret_value()
 
 
@@ -59,7 +59,7 @@ def check_jira_login(settings: Settings, client: httpx.Client | None = None) -> 
     """
     url = f"{settings.jira_url}/rest/api/3/myself"
     try:
-        _request("Jira", "GET", url, client, auth=_jira_auth(settings))
+        send_request("Jira", "GET", url, client, auth=jira_auth(settings))
     except IntegrationError as error:
         raise IntegrationError(f"login: {error} (check JIRA_EMAIL and JIRA_API_TOKEN)") from None
 
@@ -78,13 +78,13 @@ def create_jira_issue(
             "content": [_paragraph(text) for text in details],
         },
     }
-    response = _request(
+    response = send_request(
         "Jira",
         "POST",
         f"{settings.jira_url}/rest/api/3/issue",
         client,
         json={"fields": fields},
-        auth=_jira_auth(settings),
+        auth=jira_auth(settings),
     )
     key = response.json()["key"]
     return {"ticket_id": key, "url": f"{settings.jira_url}/browse/{key}"}
@@ -130,7 +130,7 @@ def notify(
     """
     if settings.slack_webhook_url:
         escaped = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        _request(
+        send_request(
             "Slack",
             "POST",
             settings.slack_webhook_url.get_secret_value(),

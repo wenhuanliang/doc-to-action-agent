@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     jira_project_key: str | None = None
     jira_issue_type: str = "Task"
 
+    # Alice, the Slack bot
+    slack_bot_token: SecretStr | None = None
+    slack_app_token: SecretStr | None = None
+    alice_mcp_file: Path = Path("alice_mcp.json")
+    inbox_dir: Path = Path("data/inbox")
+
     # Where the local fallbacks write their output
     tickets_dir: Path = Path("data/tickets")
     outbox_file: Path = Path("data/outbox.jsonl")

@@ -62,7 +62,7 @@ agent = Agent(
 )
 
 
-def _issue_lines(result: ExtractionResult) -> list[str]:
+def issue_lines(result: ExtractionResult) -> list[str]:
     """'line_items[6].total_price' means little to a person, so show the item number instead."""
 
     def name(path: str) -> str:
@@ -117,7 +117,7 @@ def notify(ctx: RunContext[Deps], channel: Literal["procurement", "review"], mes
             f"net total {doc.net_total} {doc.currency}"
         )
     if channel == "review":  # the reviewer needs the exact amounts, a model may shorten them
-        message = "\n".join([message, *_issue_lines(deps.result)])
+        message = "\n".join([message, *issue_lines(deps.result)])
     sent = actions.notify(channel, message, deps.settings)
     deps.notified.add(channel)
     deps.actions_taken.append(f"notified {channel} via {sent['via']}")

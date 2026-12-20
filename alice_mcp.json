@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "quotes": { "command": "python", "args": ["-m", "doc_to_action.mcp_server"] },
+    "jira": { "command": "python", "args": ["-m", "doc_to_action.jira_server"] }
+  }
+}
