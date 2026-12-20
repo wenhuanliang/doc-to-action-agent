@@ -13,6 +13,7 @@ from doc_to_action.agent import ActionReport, run_actions
 from doc_to_action.config import Settings, get_settings
 from doc_to_action.extract.llm import extract_quote
 from doc_to_action.schemas import ExtractionResult
+from doc_to_action.tracing import flush, setup_tracing, traced
 from doc_to_action.validate.rules import decide
 
 
@@ -26,8 +27,20 @@ def check_document(
 ) -> ExtractionResult:
     """Read a PDF and apply the business rules. Has no side effects."""
     settings = settings or get_settings()
-    extraction = extract_quote(pdf, settings, vision_model)
-    return decide(extraction.quote, extraction.confidence, settings.review_threshold)
+    with traced("check_document", pdf=pdf.name) as span:
+        extraction = extract_quote(pdf, settings, vision_model)
+        result = decide(extraction.quote, extraction.confidence, settings.review_threshold)
+        _describe(span, result)
+    return result
+
+
+def _describe(span, result: ExtractionResult) -> None:
+    span.update(
+        document_number=result.document.document_number,
+        status=result.status.value,
+        confidence=result.confidence,
+        issues=len(result.issues),
+    )
 
 
 def process_document(
@@ -38,14 +51,20 @@ def process_document(
 ) -> ProcessedDocument:
     """Read and check a PDF, then let the agent create a ticket or ask for a review."""
     settings = settings or get_settings()
-    result = check_document(pdf, settings, vision_model)
-    return ProcessedDocument(result=result, report=run_actions(result, settings, model))
+    with traced("process_document", pdf=pdf.name) as span:
+        result = check_document(pdf, settings, vision_model)
+        report = run_actions(result, settings, model)
+        _describe(span, result)
+        span.update(actions=report.actions_taken)
+    return ProcessedDocument(result=result, report=report)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Process a supplier quote from a PDF.")
     parser.add_argument("pdf", type=Path)
+    setup_tracing(get_settings())
     processed = process_document(parser.parse_args().pdf)
+    flush()
     result, report = processed.result, processed.report
     quote = result.document
     print(f"{quote.supplier}, {quote.document_number}, net {quote.net_total} {quote.currency}")

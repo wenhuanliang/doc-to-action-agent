@@ -19,9 +19,11 @@ from pydantic_ai.exceptions import AgentRunError
 
 from doc_to_action import pipeline
 from doc_to_action.agent import issue_lines
+from doc_to_action.config import get_settings
 from doc_to_action.extract import llm
 from doc_to_action.schemas import ExtractionResult, Quote
 from doc_to_action.tools.actions import IntegrationError
+from doc_to_action.tracing import setup_tracing
 
 server = MCPServer(
     "doc-to-action",
@@ -90,4 +92,5 @@ async def process_document(pdf_path: str) -> CheckedQuote:
 
 
 if __name__ == "__main__":
+    setup_tracing(get_settings())
     server.run()

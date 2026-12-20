@@ -100,6 +100,7 @@ def test_alice_does_not_import_the_tools():
     assert [line.split()[1] for line in own_imports] == [
         "doc_to_action.config",
         "doc_to_action.models",
+        "doc_to_action.tracing",
     ]
 
 

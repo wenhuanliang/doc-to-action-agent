@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import ClassVar
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, field_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     jira_api_token: SecretStr | None = None
     jira_project_key: str | None = None
     jira_issue_type: str = "Task"
+
+    # Optional tracing with Langfuse (EU cloud by default)
+    langfuse_public_key: SecretStr | None = None
+    langfuse_secret_key: SecretStr | None = None
+    # LANGFUSE_HOST is the older name of the same setting
+    langfuse_base_url: str = Field(
+        "https://cloud.langfuse.com",
+        validation_alias=AliasChoices("langfuse_base_url", "langfuse_host"),
+    )
 
     # Alice, the Slack bot
     slack_bot_token: SecretStr | None = None

@@ -29,6 +29,7 @@ from pydantic_ai.usage import UsageLimits
 
 from doc_to_action.config import Settings, get_settings
 from doc_to_action.models import build_model
+from doc_to_action.tracing import setup_tracing, traced
 
 log = logging.getLogger("alice")
 
@@ -156,7 +157,11 @@ class Alice:
         say("I'm working on it. Reading a PDF takes me a few minutes.")
         with self.busy:
             try:
-                reply = self.answer(question, self.last_pdf.get(channel))
+                pdf = self.last_pdf.get(channel)
+                # One trace per question; the session groups a whole chat in Langfuse
+                with traced("alice", session_id=channel, pdf=pdf.name if pdf else "-") as span:
+                    reply = self.answer(question, pdf)
+                    span.update(tools=reply.rsplit("_Tools used: ", 1)[-1].split("_")[0])
             except Exception:
                 log.exception("could not answer")
                 reply = FAILED
@@ -170,6 +175,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
     settings = get_settings()
+    if setup_tracing(settings):
+        log.info("Tracing to Langfuse is on.")
     if missing := settings.missing("slack_bot_token", "slack_app_token"):
         sys.exit(f"not set in .env: {', '.join(missing)}")
     app = App(token=settings.slack_bot_token.get_secret_value())

@@ -60,6 +60,18 @@ To run her:
 
 Known limit: processing the same PDF twice creates two tickets.
 
+## Tracing with Langfuse
+
+Optional. Install the extra with `pip install -e ".[observability]"` and put the keys of a
+[Langfuse](https://langfuse.com) project into `.env` as `LANGFUSE_PUBLIC_KEY` and
+`LANGFUSE_SECRET_KEY` (`LANGFUSE_HOST` defaults to the EU cloud). Without keys, nothing is
+sent.
+
+Each processed document becomes one trace with the model calls, the tool calls and their
+arguments, and the document number, status, confidence and actions as metadata. Each question
+to Alice is a trace too, grouped per Slack chat as a session. Page images are left out, but
+the extracted text is sent, so use it only with documents that may leave your computer.
+
 ## Evaluation
 
 <!-- TODO: results table (field-level accuracy, OCR vs. vision LLM) -->
@@ -74,7 +86,8 @@ Known limit: processing the same PDF twice creates two tickets.
 - [x] MCP server
 - [x] Slack bot that works through MCP
 - [ ] Webhook and n8n workflow template
-- [ ] Langfuse tracing and eval dashboard
+- [x] Langfuse tracing
+- [ ] Eval dashboard
 
 ## License
 
