@@ -26,7 +26,14 @@ Local development:
 ```bash
 pip install -e ".[dev]"
 pytest
+python -m doc_to_action.pipeline evals/samples/clean_digital.pdf   # PDF -> checks -> action
+python -m doc_to_action.tools.check_integrations                   # test Slack and Jira keys
+python -m doc_to_action.mcp_server                                 # MCP server over stdio
 ```
+
+The default models run locally in [Ollama](https://ollama.com): `ollama pull qwen2.5:7b` and
+`ollama pull qwen2.5vl:7b`. Without Slack and Jira keys in `.env`, messages and tickets are
+written to `data/`.
 
 ## Evaluation
 
@@ -38,8 +45,8 @@ pytest
 
 ## Roadmap
 
-- [ ] Vision-LLM extraction for scanned documents
-- [ ] MCP server
+- [x] Vision-LLM extraction for scanned documents
+- [x] MCP server
 - [ ] n8n workflow template
 - [ ] Langfuse tracing and eval dashboard
 

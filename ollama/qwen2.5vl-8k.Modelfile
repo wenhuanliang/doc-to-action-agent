@@ -1,0 +1,4 @@
+# Ollama gives a model 4096 tokens by default. A page image plus a long item table needs more.
+# ollama create qwen2.5vl-8k -f ollama/qwen2.5vl-8k.Modelfile
+FROM qwen2.5vl:7b
+PARAMETER num_ctx 8192

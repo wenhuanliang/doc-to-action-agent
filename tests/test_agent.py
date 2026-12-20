@@ -1,16 +1,28 @@
 import json
 from decimal import Decimal
 
+import pytest
+from pydantic_ai.exceptions import AgentRunError
+from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
-from doc_to_action.agent import ActionReport, Deps, agent
-from doc_to_action.schemas import LineItem, Quote
-from doc_to_action.tools.actions import create_ticket, notify
+from doc_to_action.agent import run_actions
+from doc_to_action.config import Settings
+from doc_to_action.schemas import LineItem, Quote, Status
 from doc_to_action.validate.rules import decide
 
 
-def _quote() -> Quote:
-    return Quote(
+@pytest.fixture
+def settings(tmp_path) -> Settings:
+    """Local fallbacks only. `_env_file=None` keeps the real Slack and Jira keys out of tests."""
+    return Settings(
+        _env_file=None, tickets_dir=tmp_path / "tickets", outbox_file=tmp_path / "outbox.jsonl"
+    )
+
+
+def _result(total: str = "250"):
+    quote = Quote(
         supplier="Muster Bau GmbH",
         document_number="A-1",
         line_items=[
@@ -20,42 +32,79 @@ def _quote() -> Quote:
                 quantity=Decimal("10"),
                 unit="m2",
                 unit_price=Decimal("25"),
-                total_price=Decimal("250"),
+                total_price=Decimal(total),
             )
         ],
-        net_total=Decimal("250"),
+        net_total=Decimal(total),
     )
+    return decide(quote, confidence=0.95, threshold=0.8)
 
 
-def test_create_ticket_writes_json(tmp_path):
-    out = create_ticket(_quote(), "Process quote A-1", tmp_path)
-    data = json.loads((tmp_path / f"{out['ticket_id']}.json").read_text(encoding="utf-8"))
-    assert data["supplier"] == "Muster Bau GmbH"
-    assert data["net_total"] == "250"
+def _scripted_model(*steps: list[ToolCallPart | TextPart]) -> FunctionModel:
+    """A fake model that makes the given tool calls, one list per turn, then answers."""
+    turns = iter([*steps, [TextPart("Done.")]])
+    return FunctionModel(lambda messages, info: ModelResponse(parts=list(next(turns))))
 
 
-def test_notify_appends_line(tmp_path):
-    outbox = tmp_path / "data" / "outbox.jsonl"  # folder does not exist yet
-    assert notify("procurement", "Ticket T-1", outbox) == {
-        "status": "sent",
-        "channel": "procurement",
-    }
-    notify("review", "Summe prüfen", outbox)
-    entries = [json.loads(line) for line in outbox.read_text(encoding="utf-8").splitlines()]
-    assert [e["channel"] for e in entries] == ["procurement", "review"]
-    assert entries[1]["message"] == "Summe prüfen"
-    assert all(e["sent_at"] for e in entries)
+def _notify(channel: str, message: str = "Please check") -> ToolCallPart:
+    return ToolCallPart("notify", {"channel": channel, "message": message})
 
 
-def test_agent_calls_tools_and_returns_report(tmp_path):
+def _messages(settings: Settings) -> list[dict]:
+    if not settings.outbox_file.exists():
+        return []
+    lines = settings.outbox_file.read_text(encoding="utf-8").splitlines()
+    return [json.loads(line) for line in lines]
+
+
+def test_agent_calls_tools_and_returns_report(settings):
     # TestModel is a fake LLM: no network, it simply calls the listed tools.
-    deps = Deps(
-        result=decide(_quote(), confidence=0.95, threshold=0.8),
-        tickets_dir=tmp_path / "tickets",
-        outbox_file=tmp_path / "outbox.jsonl",
-    )
     model = TestModel(call_tools=["get_document_status", "create_ticket", "notify"])
-    run = agent.run_sync("Handle this document.", deps=deps, model=model)
-    assert isinstance(run.output, ActionReport)
-    assert len(list((tmp_path / "tickets").glob("*.json"))) == 1
-    assert len((tmp_path / "outbox.jsonl").read_text(encoding="utf-8").splitlines()) == 1
+    report = run_actions(_result(), settings, model)
+    assert len(list(settings.tickets_dir.glob("*.json"))) == 1
+    assert len(report.actions_taken) == 2
+    assert report.summary
+
+
+def test_repeated_calls_have_one_effect(settings):
+    ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
+    model = _scripted_model([ticket], [ticket], [_notify("procurement")], [_notify("procurement")])
+    report = run_actions(_result(), settings, model)
+    assert len(list(settings.tickets_dir.glob("*.json"))) == 1
+    assert len(_messages(settings)) == 1
+    assert len(report.actions_taken) == 2
+
+
+def test_invented_ticket_id_is_replaced_by_the_real_one(settings):
+    ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
+    run_actions(_result(), settings, _scripted_model([ticket, _notify("procurement", "ID 123")]))
+    ticket_id = next(settings.tickets_dir.glob("*.json")).stem
+    message = _messages(settings)[0]["message"]
+    assert message == f"New ticket {ticket_id}: quote A-1 from Muster Bau GmbH, net total 250 EUR"
+
+
+def test_no_ticket_for_a_document_that_needs_review(settings):
+    result = _result(total="260")
+    assert result.status == Status.needs_review
+    ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
+    report = run_actions(result, settings, _scripted_model([ticket], [_notify("review")]))
+    assert not settings.tickets_dir.exists()
+    assert report.actions_taken == ["notified review via file"]
+    assert (
+        "- item 01, total_price: quantity x unit_price = 250" in _messages(settings)[0]["message"]
+    )
+
+
+def test_claimed_but_missing_actions_are_sent_back_to_the_model(settings):
+    ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
+    claim = TextPart("I created ticket TICKET-123456.")
+    model = _scripted_model([claim], [ticket, _notify("procurement")])
+    report = run_actions(_result(), settings, model)
+    assert len(report.actions_taken) == 2
+    assert report.summary == "Done."
+
+
+def test_a_model_that_never_acts_is_an_error(settings):
+    model = FunctionModel(lambda messages, info: ModelResponse(parts=[TextPart("All done!")]))
+    with pytest.raises(AgentRunError):
+        run_actions(_result(), settings, model)

@@ -1,19 +1,55 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import ClassVar
+from urllib.parse import urlsplit
 
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    # An empty value in .env counts as "not set"
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    JIRA_FIELDS: ClassVar = ("jira_url", "jira_email", "jira_api_token", "jira_project_key")
 
     api_key: str = "change-me"
     llm_model: str = "ollama:qwen2.5:7b"
+    # Reads page images; must support vision
+    vision_model: str = "ollama:qwen2.5vl:7b"
     ollama_base_url: str = "http://localhost:11434/v1"
     review_threshold: float = 0.8
-    # Where the local action backends write their output
+
+    # Optional integrations. Without them, tickets and messages are written to local files.
+    slack_webhook_url: SecretStr | None = None
+    jira_url: str | None = None
+    jira_email: str | None = None
+    jira_api_token: SecretStr | None = None
+    jira_project_key: str | None = None
+    jira_issue_type: str = "Task"
+
+    # Where the local fallbacks write their output
     tickets_dir: Path = Path("data/tickets")
     outbox_file: Path = Path("data/outbox.jsonl")
+
+    @field_validator("jira_url")
+    @classmethod
+    def _site_only(cls, value: str | None) -> str | None:
+        """Keep 'https://name.atlassian.net', also when a longer page address was pasted."""
+        if value is None:
+            return None
+        parts = urlsplit(value.strip())
+        if parts.scheme != "https" or not parts.hostname:
+            raise ValueError("must look like https://your-name.atlassian.net")
+        return f"https://{parts.hostname}"
+
+    def missing(self, *fields: str) -> list[str]:
+        """Names of the given settings that have no value, as they are written in .env."""
+        return [name.upper() for name in fields if getattr(self, name) is None]
+
+    @property
+    def jira_configured(self) -> bool:
+        return not self.missing(*self.JIRA_FIELDS)
 
 
 @lru_cache
