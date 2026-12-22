@@ -1,0 +1,97 @@
+{
+  "supplier": "Exempla Ausbau GmbH",
+  "document_number": "LV-26-118-EA",
+  "document_date": "2026-06-08",
+  "currency": "EUR",
+  "line_items": [
+    {
+      "position": "01.01.0010",
+      "description": "Wandöffnung in Mauerwerk herstellen",
+      "quantity": "6",
+      "unit": "Stk",
+      "unit_price": "245",
+      "total_price": "1470.00"
+    },
+    {
+      "position": "01.01.0020",
+      "description": "Nichttragende Innenwand abbrechen",
+      "quantity": "38.4",
+      "unit": "m2",
+      "unit_price": "31.50",
+      "total_price": "1209.60"
+    },
+    {
+      "position": "01.01.0030",
+      "description": "Bauschutt entsorgen, Container 7 m3",
+      "quantity": "3",
+      "unit": "Stk",
+      "unit_price": "468",
+      "total_price": "1404.00"
+    },
+    {
+      "position": "01.02.0010",
+      "description": "Metallständerwand CW 100, doppelt beplankt",
+      "quantity": "212.75",
+      "unit": "m2",
+      "unit_price": "67.80",
+      "total_price": "14424.45"
+    },
+    {
+      "position": "01.02.0020",
+      "description": "Vorsatzschale CW 50, einfach beplankt",
+      "quantity": "84.5",
+      "unit": "m2",
+      "unit_price": "42.30",
+      "total_price": "3574.35"
+    },
+    {
+      "position": "01.02.0030",
+      "description": "Revisionsöffnung 30 x 30 cm",
+      "quantity": "9",
+      "unit": "Stk",
+      "unit_price": "86.40",
+      "total_price": "777.60"
+    },
+    {
+      "position": "02.01.0010",
+      "description": "Abgehängte Mineralfaserdecke 62,5 x 62,5",
+      "quantity": "318.6",
+      "unit": "m2",
+      "unit_price": "39.90",
+      "total_price": "12712.14"
+    },
+    {
+      "position": "02.01.0020",
+      "description": "Deckenrandwinkel montieren",
+      "quantity": "264",
+      "unit": "m",
+      "unit_price": "6.85",
+      "total_price": "1808.40"
+    },
+    {
+      "position": "02.02.0010",
+      "description": "Kalkzement-Innenputz, zweilagig",
+      "quantity": "455.25",
+      "unit": "m2",
+      "unit_price": "24.70",
+      "total_price": "11244.68"
+    },
+    {
+      "position": "02.02.0020",
+      "description": "Kantenschutzprofil einputzen",
+      "quantity": "132",
+      "unit": "m",
+      "unit_price": "7.95",
+      "total_price": "1049.40"
+    },
+    {
+      "position": "02.02.0030",
+      "description": "Malervlies kleben und streichen",
+      "quantity": "455.25",
+      "unit": "m2",
+      "unit_price": "13.60",
+      "total_price": "6191.40"
+    }
+  ],
+  "net_total": "55866.02"
+}

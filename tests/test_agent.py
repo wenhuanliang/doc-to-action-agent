@@ -75,6 +75,16 @@ def test_repeated_calls_have_one_effect(settings):
     assert len(report.actions_taken) == 2
 
 
+def test_a_second_run_creates_and_sends_nothing_new(settings):
+    ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
+    run_actions(_result(), settings, _scripted_model([ticket], [_notify("procurement")]))
+    second = run_actions(_result(), settings, _scripted_model([ticket], [_notify("procurement")]))
+    assert len(list(settings.tickets_dir.glob("*.json"))) == 1
+    assert len(_messages(settings)) == 1
+    assert second.actions_taken[0].startswith("found existing ticket")
+    assert second.actions_taken[1].startswith("did not notify procurement again")
+
+
 def test_invented_ticket_id_is_replaced_by_the_real_one(settings):
     ticket = ToolCallPart("create_ticket", {"summary": "Process quote A-1"})
     run_actions(_result(), settings, _scripted_model([ticket, _notify("procurement", "ID 123")]))

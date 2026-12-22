@@ -83,6 +83,12 @@ def test_columns_are_matched_by_title_not_by_order():
     assert (line.quantity, line.unit_price, line.total_price) == (100, 25, 2500)
 
 
+def test_subtotal_rows_of_a_bill_of_quantities_are_skipped():
+    subtotal = ["", "", "", "2.500,00 €", "", "Summe Untertitel 01.01"]
+    page = Page.model_validate({**FIRST, "rows": [_row("01.01.0010"), subtotal]})
+    assert [line.position for line in page_lines(page)] == ["01.01.0010"]
+
+
 @pytest.mark.parametrize(
     "change",
     [{"columns": ["Menge", "ME", "OZ", "GP", "Foo", "Leistung"]}, {"rows": [_row("01")[:-1]]}],

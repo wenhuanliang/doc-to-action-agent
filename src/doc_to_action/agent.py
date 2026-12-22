@@ -98,7 +98,8 @@ def create_ticket(ctx: RunContext[Deps], summary: str) -> dict:
     if deps.ticket is None:
         deps.ticket = actions.create_ticket(deps.result.document, summary, deps.settings)
         where = deps.ticket.get("url") or deps.ticket.get("path")
-        deps.actions_taken.append(f"created ticket {deps.ticket['ticket_id']} ({where})")
+        verb = "found existing ticket" if deps.ticket.get("existing") else "created ticket"
+        deps.actions_taken.append(f"{verb} {deps.ticket['ticket_id']} ({where})")
     return deps.ticket
 
 
@@ -108,6 +109,11 @@ def notify(ctx: RunContext[Deps], channel: Literal["procurement", "review"], mes
     deps = ctx.deps
     if channel in deps.notified:
         return {"status": "already sent", "channel": channel}
+    key = actions.quote_key(deps.result.document)
+    if actions.already_notified(key, channel, deps.settings):  # in an earlier run
+        deps.notified.add(channel)
+        deps.actions_taken.append(f"did not notify {channel} again: told earlier about this quote")
+        return {"status": "already sent in an earlier run", "channel": channel}
     ticket_id = deps.ticket["ticket_id"] if deps.ticket else None
     if ticket_id and ticket_id not in message:
         # The model wrote this before it saw the ticket, so any id in its text is made up
@@ -119,6 +125,7 @@ def notify(ctx: RunContext[Deps], channel: Literal["procurement", "review"], mes
     if channel == "review":  # the reviewer needs the exact amounts, a model may shorten them
         message = "\n".join([message, *issue_lines(deps.result)])
     sent = actions.notify(channel, message, deps.settings)
+    actions.record_notified(key, channel, deps.settings)
     deps.notified.add(channel)
     deps.actions_taken.append(f"notified {channel} via {sent['via']}")
     return sent

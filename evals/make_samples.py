@@ -55,6 +55,11 @@ class Layout:
     footer: str = ""
     sections: dict[str, str] | None = None  # position prefix -> section heading
     grid: bool = True
+    # Bill of quantities (Leistungsverzeichnis) features
+    subsections: dict[str, str] | None = None  # e.g. '01.02' -> 'Metallständerwände'
+    long_texts: dict[str, str] | None = None  # position -> long text under the short text
+    subtotals: bool = False  # 'Summe Titel ...' rows after each section
+    title: str = "Angebot"
 
 
 def money(value: Decimal) -> Decimal:
@@ -88,12 +93,16 @@ def quote(supplier: str, number: str, day: date, items: list[LineItem]) -> Quote
     )
 
 
-def _cell(line: LineItem, field: str) -> Paragraph:
+def _cell(line: LineItem, field: str, long_text: str | None = None) -> Paragraph:
     value = getattr(line, field)
     if field in ("unit_price", "total_price"):
         return Paragraph(f"{german(value)} €", RIGHT)
     if field == "quantity":
         return Paragraph(german(value), RIGHT)
+    if field == "description" and long_text:
+        return Paragraph(
+            f"<b>{escape(value)}</b><br/><font size=7>{escape(long_text)}</font>", CELL
+        )
     return Paragraph(escape(value), CELL)
 
 
@@ -111,15 +120,42 @@ def _items_table(doc: Quote, layout: Layout) -> Table:
     ]
     if layout.grid:
         style.append(("GRID", (0, 0), (-1, -1), 0.4, colors.grey))
-    section = None
+
+    def full_width(text: str) -> None:
+        style.append(("SPAN", (0, len(rows)), (-1, len(rows))))
+        rows.append([Paragraph(text, CELL)] + [""] * (len(layout.columns) - 1))
+
+    def subtotal(label: str, prefix: str) -> None:
+        amount = sum(
+            (i.total_price for i in doc.line_items if i.position.startswith(prefix + ".")),
+            Decimal(0),
+        )
+        cells = [Paragraph("", CELL) for _ in layout.columns]
+        fields = [c.field for c in layout.columns]
+        cells[fields.index("description")] = Paragraph(f"<b>{label}</b>", CELL)
+        cells[fields.index("total_price")] = Paragraph(f"<b>{german(amount)} €</b>", RIGHT)
+        rows.append(cells)
+
+    section = subsection = None
     for line in doc.line_items:
-        prefix = line.position.split(".")[0]
+        parts = line.position.split(".")
+        prefix, sub = parts[0], ".".join(parts[:2])
+        if layout.subtotals and subsection and sub != subsection:
+            subtotal(f"Summe Untertitel {subsection}", subsection)
+        if layout.subtotals and section and prefix != section:
+            subtotal(f"Summe Titel {section}", section)
         if layout.sections and prefix != section:
             section = prefix
-            heading = Paragraph(f"<b>Titel {prefix}: {layout.sections[prefix]}</b>", CELL)
-            style.append(("SPAN", (0, len(rows)), (-1, len(rows))))
-            rows.append([heading] + [""] * (len(layout.columns) - 1))
-        rows.append([_cell(line, c.field) for c in layout.columns])
+            full_width(f"<b>Titel {prefix}: {layout.sections[prefix]}</b>")
+        if layout.subsections and sub != subsection:
+            subsection = sub
+            full_width(f"<b>Untertitel {sub}: {layout.subsections[sub]}</b>")
+        long_text = (layout.long_texts or {}).get(line.position)
+        rows.append([_cell(line, c.field, long_text) for c in layout.columns])
+    if layout.subtotals and subsection:
+        subtotal(f"Summe Untertitel {subsection}", subsection)
+    if layout.subtotals and section:
+        subtotal(f"Summe Titel {section}", section)
     widths = [c.width * mm for c in layout.columns]
     return Table(rows, colWidths=widths, repeatRows=1, style=TableStyle(style))
 
@@ -147,7 +183,7 @@ def render_pdf(doc: Quote, layout: Layout) -> bytes:
             canvas.drawString(20 * mm, (19 - 3.5 * i) * mm, text)
         canvas.drawRightString(190 * mm, 8 * mm, f"Seite {template.page}")
         if template.page > 1:
-            header = f"{doc.supplier} | Angebot {doc.document_number}"
+            header = f"{doc.supplier} | {layout.title} {doc.document_number}"
             canvas.drawString(20 * mm, 285 * mm, header)
         canvas.restoreState()
 
@@ -159,7 +195,7 @@ def render_pdf(doc: Quote, layout: Layout) -> bytes:
             "Beispielbau GmbH<br/>Abteilung Einkauf<br/>Musterweg 12<br/>00000 Musterstadt", BODY
         ),
         Spacer(1, 8 * mm),
-        Paragraph(f"Angebot Nr. {doc.document_number}", TITLE),
+        Paragraph(f"{layout.title} Nr. {doc.document_number}", TITLE),
         Paragraph(f"Datum: {doc.document_date:%d.%m.%Y}", BODY),
         Spacer(1, 4 * mm),
         Paragraph(layout.intro, BODY),
@@ -178,7 +214,7 @@ def render_pdf(doc: Quote, layout: Layout) -> bytes:
         rightMargin=20 * mm,
         topMargin=18 * mm,
         bottomMargin=26 * mm,
-        title=f"Angebot {doc.document_number}",
+        title=f"{layout.title} {doc.document_number}",
         author=doc.supplier,
         invariant=1,
     ).build(story, onFirstPage=page_frame, onLaterPages=page_frame)
@@ -343,11 +379,79 @@ def messy() -> tuple[Quote, bytes]:
     return doc, render_pdf(doc, layout)
 
 
+def priced_bill_of_quantities() -> tuple[Quote, bytes]:
+    """A bill of quantities (Leistungsverzeichnis) from the client, priced by the bidder.
+
+    Structure as in GAEB-style LVs: Los -> Titel -> Untertitel -> Position, each position with
+    a short text (Kurztext) and a long text (Langtext), and subtotals per Untertitel and Titel.
+    """
+    items = [
+        item("01.01.0010", "Wandöffnung in Mauerwerk herstellen", "6", "Stk", "245"),
+        item("01.01.0020", "Nichttragende Innenwand abbrechen", "38.4", "m2", "31.50"),
+        item("01.01.0030", "Bauschutt entsorgen, Container 7 m3", "3", "Stk", "468"),
+        item("01.02.0010", "Metallständerwand CW 100, doppelt beplankt", "212.75", "m2", "67.80"),
+        item("01.02.0020", "Vorsatzschale CW 50, einfach beplankt", "84.5", "m2", "42.30"),
+        item("01.02.0030", "Revisionsöffnung 30 x 30 cm", "9", "Stk", "86.40"),
+        item("02.01.0010", "Abgehängte Mineralfaserdecke 62,5 x 62,5", "318.6", "m2", "39.90"),
+        item("02.01.0020", "Deckenrandwinkel montieren", "264", "m", "6.85"),
+        item("02.02.0010", "Kalkzement-Innenputz, zweilagig", "455.25", "m2", "24.70"),
+        item("02.02.0020", "Kantenschutzprofil einputzen", "132", "m", "7.95"),
+        item("02.02.0030", "Malervlies kleben und streichen", "455.25", "m2", "13.60"),
+    ]
+    long_texts = {
+        "01.01.0010": "Öffnung bis 1,01 x 2,13 m in Kalksandstein-Mauerwerk, d = 17,5 cm, "
+        "einschl. Sturz und Laibungen beiputzen. Abrechnung nach Stück.",
+        "01.01.0020": "Wand aus Gipskarton auf Metallunterkonstruktion, d bis 12,5 cm, "
+        "einschl. Dämmung, Material in Container laden.",
+        "01.01.0030": "Gemischter Bauschutt ohne Schadstoffe, Gestellung, Abfuhr und Gebühren.",
+        "01.02.0010": "Nach DIN 18340, Profile CW/UW 100, Beplankung je Seite 2 x 12,5 mm GKB, "
+        "Mineralwolle 80 mm, Qualitätsstufe Q2.",
+        "01.02.0020": "Freistehend vor Bestandswand, Profile CW 50, 1 x 12,5 mm GKB, Q2.",
+        "01.02.0030": "Feuerschutz nicht erforderlich, Rahmen weiß, einschl. Ausschnitt.",
+        "02.01.0010": "Rastermaß 62,5 x 62,5 cm, Abhängehöhe bis 50 cm, Kante SK, weiß, "
+        "Brandverhalten A2.",
+        "02.01.0020": "Stahlwinkel weiß, an Wänden dübeln, Stöße stumpf.",
+        "02.02.0010": "Putzgrund Mauerwerk, Dicke ca. 15 mm, Oberfläche geglättet, Q2.",
+        "02.02.0020": "Verzinkt, an allen Außenkanten, lot- und fluchtgerecht.",
+        "02.02.0030": "Vlies 150 g/m2, zweimal Dispersionsfarbe weiß, Nassabrieb Klasse 2.",
+    }
+    doc = quote("Exempla Ausbau GmbH", "LV-26-118-EA", date(2026, 6, 8), items)
+    layout = Layout(
+        columns=(
+            Column("OZ", "position", 20),
+            Column("Leistungsbeschreibung", "description", 76),
+            Column("Menge", "quantity", 17),
+            Column("Einheit", "unit", 13),
+            Column("EP", "unit_price", 21),
+            Column("GP", "total_price", 23),
+        ),
+        address="Probeweg 3, 00000 Probestadt | Tel. 00000 / 1234-0 | angebot@exempla.example",
+        intro="Bauvorhaben: Umbau Verwaltungsgebäude, Los 3 Innenausbau<br/>"
+        "Leistungsverzeichnis des Auftraggebers vom 20.05.2026, mit unseren Preisen ausgefüllt. "
+        "Alle Preise netto in Euro.",
+        closing="Die Preise gelten bis 31.08.2026. Es gilt die VOB/B. "
+        "Nebenangebote sind nicht enthalten.",
+        footer="Exempla Ausbau GmbH | Sitz: Probestadt | HRB 00000 | USt-IdNr. DE000000001",
+        sections={"01": "Rohbau- und Trockenbauarbeiten", "02": "Decken, Putz und Maler"},
+        subsections={
+            "01.01": "Abbruch und Öffnungen",
+            "01.02": "Metallständerwände",
+            "02.01": "Unterdecken",
+            "02.02": "Putz- und Malerarbeiten",
+        },
+        long_texts=long_texts,
+        subtotals=True,
+        title="Angebots-LV",
+    )
+    return doc, render_pdf(doc, layout)
+
+
 def main() -> None:
     samples = {
         "clean_digital": clean_digital(),
         "scanned": scanned(random.Random(SEED)),
         "messy": messy(),
+        "priced_lv": priced_bill_of_quantities(),
     }
     SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
     for name, (expected, pdf) in samples.items():

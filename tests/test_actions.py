@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from doc_to_action.config import Settings
 from doc_to_action.schemas import Quote
-from doc_to_action.tools.actions import IntegrationError, create_ticket, notify
+from doc_to_action.tools.actions import IntegrationError, create_ticket, notify, quote_key
 from doc_to_action.tools.check_integrations import check
 
 SLACK_URL = "https://hooks.slack.example/services/fake-webhook"
@@ -64,12 +64,24 @@ def test_notify_appends_line_without_slack(tmp_path):
     assert entries[1]["message"] == "Summe prüfen"
 
 
+def _jira(requests: list[httpx.Request], existing: list[str]) -> httpx.Client:
+    """A fake Jira that knows the issues in `existing` and creates KAN-7."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if request.url.path.endswith("/search/jql"):
+            return httpx.Response(200, json={"issues": [{"key": k} for k in existing]})
+        return httpx.Response(201, json={"key": "KAN-7"})
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
 def test_ticket_becomes_a_jira_issue(tmp_path):
     requests: list[httpx.Request] = []
-    client = _client(requests, 201, json={"key": "KAN-7"})
-    out = create_ticket(QUOTE, "Process\nquote A-1", _connected(tmp_path), client)
+    out = create_ticket(QUOTE, "Process\nquote A-1", _connected(tmp_path), _jira(requests, []))
     assert out == {"ticket_id": "KAN-7", "url": "https://example.atlassian.net/browse/KAN-7"}
-    request = requests[0]
+    search, request = requests
+    assert f'labels = "{quote_key(QUOTE)}"' in search.url.params["jql"]
     assert str(request.url) == "https://example.atlassian.net/rest/api/3/issue"
     credentials = base64.b64encode(b"buyer@example.com:fake-token").decode()
     assert request.headers["Authorization"] == f"Basic {credentials}"
@@ -78,6 +90,30 @@ def test_ticket_becomes_a_jira_issue(tmp_path):
     assert fields["issuetype"] == {"name": "Task"}
     assert fields["summary"] == "Process quote A-1"
     assert "Net total: 250.00 EUR" in json.dumps(fields["description"])
+    assert fields["labels"] == [quote_key(QUOTE)]
+
+
+def test_a_quote_with_a_jira_issue_gets_it_back(tmp_path):
+    requests: list[httpx.Request] = []
+    out = create_ticket(
+        QUOTE, "Process quote A-1", _connected(tmp_path), _jira(requests, ["KAN-3"])
+    )
+    assert out["ticket_id"] == "KAN-3" and out["existing"] is True
+    assert len(requests) == 1  # only the search, nothing created
+
+
+def test_the_same_quote_gets_one_local_ticket(tmp_path):
+    settings = _settings(tmp_path)
+    first = create_ticket(QUOTE, "Process quote A-1", settings)
+    rescanned = QUOTE.model_copy(update={"supplier": "  muster  BAU gmbh "})
+    second = create_ticket(rescanned, "Process it again", settings)
+    assert second == {**first, "existing": True}
+    assert len(list(settings.tickets_dir.glob("*.json"))) == 1
+
+
+def test_a_revised_quote_is_a_new_quote():
+    revised = QUOTE.model_copy(update={"net_total": Decimal("260.00")})
+    assert quote_key(revised) != quote_key(QUOTE)
 
 
 def test_notify_posts_to_slack(tmp_path):

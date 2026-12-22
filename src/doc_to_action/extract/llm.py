@@ -130,6 +130,8 @@ def page_lines(page: Page) -> list[LineItem]:
         if len(cells) != len(fields):
             raise ValueError(f"row has {len(cells)} cells, expected {len(fields)}: {row}")
         values = {field: cell for field, cell in zip(fields, cells, strict=True) if field}
+        if not values["position"] and not values["quantity"]:
+            continue  # subtotal row of a bill of quantities, e.g. 'Summe Titel 01'
         for field in ("quantity", "unit_price", "total_price"):
             values[field] = parse_number(values[field])
         lines.append(LineItem(**values))
@@ -147,7 +149,7 @@ INSTRUCTIONS = """\
 You read one page of a German supplier quote (Angebot).
 First copy the column titles of the item table from left to right.
 Then copy every row. Keep the cells in the same left-to-right order as the column titles.
-Section headings ('Titel ...') are not rows.
+Section headings ('Titel ...', 'Untertitel ...') are not rows.
 Copy text, numbers and dates exactly as printed, e.g. '1.234,50'. Do not calculate, reorder or
 correct anything.
 Use null for a header field or total that is not on this page.

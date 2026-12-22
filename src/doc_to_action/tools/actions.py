@@ -2,11 +2,16 @@
 
 `create_ticket` opens a Jira issue and `notify` posts to Slack when these are configured in
 the settings. Without them, both write to local files, so the project runs without accounts.
+
+Both are idempotent across runs: the same quote processed twice gets the ticket from the first
+run back, and a team is told about a quote only once. `quote_key()` says what "the same quote"
+means.
 """
 
+import hashlib
 import json
-import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import httpx
 
@@ -43,6 +48,20 @@ def send_request(
     return response
 
 
+def quote_key(quote: Quote) -> str:
+    """One key per quote: supplier, document number and net total, normalized.
+
+    The key comes from the content, not from the file, so a second scan of the same paper
+    quote is recognised too. A revised quote with a new total gets a new key on purpose.
+    """
+    parts = (
+        " ".join(quote.supplier.lower().split()),
+        (quote.document_number or "").strip().lower(),
+        str(quote.net_total),
+    )
+    return "d2a-" + hashlib.sha256("|".join(parts).encode()).hexdigest()[:12]
+
+
 def _paragraph(text: str) -> dict:
     return {"type": "paragraph", "content": [{"type": "text", "text": text}]}
 
@@ -64,13 +83,42 @@ def check_jira_login(settings: Settings, client: httpx.Client | None = None) -> 
         raise IntegrationError(f"login: {error} (check JIRA_EMAIL and JIRA_API_TOKEN)") from None
 
 
+def find_jira_issue(
+    label: str, settings: Settings, client: httpx.Client | None = None
+) -> dict | None:
+    """Return the oldest issue in the project with this label, or None."""
+    response = send_request(
+        "Jira",
+        "GET",
+        f"{settings.jira_url}/rest/api/3/search/jql",
+        client,
+        params={
+            "jql": f'project = "{settings.jira_project_key}" AND labels = "{label}" '
+            "ORDER BY created ASC",
+            "fields": "summary",
+            "maxResults": 1,
+        },
+        auth=jira_auth(settings),
+    )
+    issues = response.json()["issues"]
+    if not issues:
+        return None
+    key = issues[0]["key"]
+    return {"ticket_id": key, "url": f"{settings.jira_url}/browse/{key}"}
+
+
 def create_jira_issue(
-    summary: str, details: list[str], settings: Settings, client: httpx.Client | None = None
+    summary: str,
+    details: list[str],
+    settings: Settings,
+    client: httpx.Client | None = None,
+    labels: list[str] | None = None,
 ) -> dict:
     """Create a Jira Cloud issue. The description has one paragraph per entry in `details`."""
     fields = {
         "project": {"key": settings.jira_project_key},
         "issuetype": {"name": settings.jira_issue_type},
+        "labels": labels or [],
         "summary": " ".join(summary.split())[:255],  # Jira: one line, at most 255 characters
         "description": {
             "type": "doc",
@@ -93,19 +141,29 @@ def create_jira_issue(
 def create_ticket(
     quote: Quote, summary: str, settings: Settings, client: httpx.Client | None = None
 ) -> dict:
-    """Create a follow-up ticket for a quote and return its id and location."""
+    """Create a follow-up ticket for a quote and return its id and location.
+
+    If this quote already has a ticket, that one is returned with `existing: True`.
+    """
+    key = quote_key(quote)
     net_total = str(quote.net_total) if quote.net_total is not None else None
     if settings.jira_configured:
+        found = find_jira_issue(key, settings, client)
+        if found:
+            return {**found, "existing": True}
         details = [
             summary,
             f"Supplier: {quote.supplier}",
             f"Document number: {quote.document_number or 'unknown'}",
             f"Net total: {net_total or 'unknown'} {quote.currency}",
         ]
-        return create_jira_issue(summary, details, settings, client)
+        return create_jira_issue(summary, details, settings, client, labels=[key])
 
+    ticket_id = f"T-{key.removeprefix('d2a-')}"
+    path = settings.tickets_dir / f"{ticket_id}.json"
+    if path.exists():
+        return {"ticket_id": ticket_id, "path": str(path), "existing": True}
     settings.tickets_dir.mkdir(parents=True, exist_ok=True)
-    ticket_id = f"T-{uuid.uuid4().hex[:8]}"
     ticket = {
         "id": ticket_id,
         "created_at": datetime.now(UTC).isoformat(),
@@ -115,7 +173,6 @@ def create_ticket(
         "net_total": net_total,
         "currency": quote.currency,
     }
-    path = settings.tickets_dir / f"{ticket_id}.json"
     path.write_text(json.dumps(ticket, indent=2, ensure_ascii=False), encoding="utf-8")
     return {"ticket_id": ticket_id, "path": str(path)}
 
@@ -148,3 +205,25 @@ def notify(
     with settings.outbox_file.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return {"status": "sent", "channel": channel, "via": "file"}
+
+
+def _sent_record(settings: Settings) -> Path:
+    """Which teams were told about which quote. Kept next to the outbox."""
+    return settings.outbox_file.with_name("notified.json")
+
+
+def already_notified(key: str, channel: str, settings: Settings) -> bool:
+    record = _sent_record(settings)
+    if not record.exists():
+        return False
+    return channel in json.loads(record.read_text(encoding="utf-8")).get(key, [])
+
+
+def record_notified(key: str, channel: str, settings: Settings) -> None:
+    record = _sent_record(settings)
+    sent = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+    sent.setdefault(key, [])
+    if channel not in sent[key]:
+        sent[key].append(channel)
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(sent, indent=2), encoding="utf-8")
