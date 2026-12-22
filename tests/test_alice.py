@@ -5,6 +5,7 @@ from pathlib import Path
 import httpx
 import pytest
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import SecretStr
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
@@ -67,6 +68,40 @@ def test_tools_come_from_the_servers_and_are_named_in_the_answer():
     reply = asyncio.run(alice.ask("Price?", None, FunctionModel(model), toolsets))
     assert seen[0] == ["erp_last_price"]
     assert reply == "12 EUR &lt;last year&gt;\n\n_Tools used: erp_last_price_"
+
+
+def _quotes_server() -> MCPServer:
+    quotes = MCPServer("quotes")
+
+    @quotes.tool()
+    def process_document(pdf_path: str) -> dict:
+        if pdf_path == "broken.pdf":
+            raise ToolError("Exceeded maximum output retries (2)")
+        return {"status": "accepted", "actions_taken": ["found existing ticket PROC-6 (url)"]}
+
+    return quotes
+
+
+def _ask_once(pdf_path: str, claim: str) -> str:
+    def model(messages, info):
+        if len(messages) == 1:
+            call = ToolCallPart("quotes_process_document", {"pdf_path": pdf_path})
+            return ModelResponse(parts=[call])
+        return ModelResponse(parts=[TextPart(claim)])
+
+    toolsets = [MCPToolset(_quotes_server()).prefixed("quotes")]
+    return asyncio.run(alice.ask("Process it", None, FunctionModel(model), toolsets))
+
+
+def test_ticket_facts_come_from_the_tool_result():
+    reply = _ask_once("quote.pdf", "Done.")
+    assert reply.endswith("_What really happened:_\n• found existing ticket PROC-6 (url)")
+
+
+def test_a_failed_tool_is_named_even_if_the_model_claims_success():
+    reply = _ask_once("broken.pdf", "A ticket has been created: PROC-6.")
+    assert "quotes_process_document failed, so it did nothing" in reply
+    assert "Exceeded maximum output retries" in reply
 
 
 def test_markdown_becomes_slack_format():

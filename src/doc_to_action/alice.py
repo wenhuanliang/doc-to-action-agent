@@ -22,7 +22,7 @@ import httpx
 from fastmcp.client.transports import StdioTransport
 from pydantic_ai import Agent
 from pydantic_ai.mcp import MCPToolset
-from pydantic_ai.messages import ToolCallPart, ToolReturnPart
+from pydantic_ai.messages import RetryPromptPart, ToolCallPart, ToolReturnPart
 from pydantic_ai.models import Model
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_ai.usage import UsageLimits
@@ -88,6 +88,34 @@ def invented_numbers(answer: str, sources: str) -> list[str]:
     return [number for key, number in _numbers(answer).items() if key not in known]
 
 
+def _content(part: ToolReturnPart) -> object:
+    if isinstance(part.content, str):
+        try:
+            return json.loads(part.content)
+        except ValueError:
+            return part.content
+    return part.content
+
+
+def what_happened(parts: list) -> list[str]:
+    """The facts behind the answer, taken from the tool results and not from the model.
+
+    A tool that acts lists its effects in `actions_taken`. A model may still claim that a
+    failed tool worked, so a failure is named too.
+    """
+    facts = []
+    for part in parts:
+        if isinstance(part, ToolReturnPart) and part.outcome != "success":
+            facts.append(f"{part.tool_name} failed, so it did nothing: {str(part.content)[:200]}")
+        elif isinstance(part, ToolReturnPart):
+            content = _content(part)
+            if isinstance(content, dict):
+                facts += [str(action) for action in content.get("actions_taken", [])]
+        elif isinstance(part, RetryPromptPart) and part.tool_name:
+            facts.append(f"{part.tool_name} was called wrongly, so it did nothing")
+    return facts
+
+
 async def ask(
     question: str, pdf: Path | None, model: Model | str, toolsets: list[AbstractToolset]
 ) -> str:
@@ -101,6 +129,10 @@ async def ask(
     calls = [part.tool_name for part in parts if isinstance(part, ToolCallPart)]
     results = [part.model_response_str() for part in parts if isinstance(part, ToolReturnPart)]
     notes = f"_Tools used: {', '.join(calls) or 'none'}_"
+    if facts := what_happened(parts):
+        notes += "\n_What really happened:_\n" + "\n".join(
+            f"• {html.escape(f, quote=False)}" for f in facts
+        )
     if invented := invented_numbers(run.output, " ".join([question, *results])):
         notes += f"\n:warning: _Not from a tool, please check: {', '.join(invented)}_"
     return f"{to_slack(run.output)}\n\n{notes}"
