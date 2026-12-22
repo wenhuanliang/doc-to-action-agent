@@ -21,6 +21,9 @@ docker compose up --build   # API on :8000, n8n on :5678
 curl localhost:8000/health
 ```
 
+The Docker setup is not tested yet. Inside the container, set `OLLAMA_BASE_URL` to an Ollama
+the container can reach, such as `http://host.docker.internal:11434/v1`.
+
 Local development:
 
 ```bash
@@ -77,7 +80,8 @@ quote, then the API in `check` mode, a status check every 30 seconds, and a Slac
 the quote needs a person or could not be read.
 
 1. Start the API: `python -m uvicorn doc_to_action.api:app --port 8000`
-2. Start n8n, for example with `npx n8n` (Node.js 24), and open http://localhost:5678
+2. Start n8n, for example with `npx n8n` (Node.js 24; in Windows PowerShell `npx.cmd n8n`), and
+   open http://localhost:5678
 3. Import the workflow file. Create a *Header Auth* credential with the name `X-API-Key` and your
    `API_KEY` as the value, and select it in both HTTP nodes.
 4. Paste your Slack webhook URL into the node *Tell Slack*, publish the workflow and open the
